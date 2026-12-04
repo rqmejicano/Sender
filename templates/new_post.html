@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Nueva ruta · TrailLetter{% endblock %}
+{% block content %}
+  <div class="bg-white rounded-2xl shadow p-8 max-w-2xl mx-auto">
+    <h1 class="text-2xl font-bold mb-6">Publicar nueva ruta</h1>
+    <form id="postForm" class="space-y-4">
+      <input type="text" name="title" placeholder="Título de la ruta" required
+             class="w-full border rounded-lg px-4 py-2">
+      <input type="text" name="summary" placeholder="Resumen corto" required
+             class="w-full border rounded-lg px-4 py-2">
+      <textarea name="content" rows="8" placeholder="Crónica de la ruta" required
+                class="w-full border rounded-lg px-4 py-2"></textarea>
+      <input type="url" name="cover_image_url" placeholder="URL de imagen de portada (opcional)"
+             class="w-full border rounded-lg px-4 py-2">
+      <select name="difficulty" class="w-full border rounded-lg px-4 py-2">
+        <option value="fácil">Fácil</option>
+        <option value="moderada" selected>Moderada</option>
+        <option value="difícil">Difícil</option>
+      </select>
+      <div>
+        <label class="block text-sm font-medium mb-1">Archivo GPX (opcional pero recomendado)</label>
+        <input type="file" name="gpx_file" accept=".gpx"
+               class="w-full border rounded-lg px-4 py-2">
+      </div>
+      <button type="submit" class="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-lg font-medium w-full">
+        Publicar ruta
+      </button>
+      <p id="msg" class="text-sm text-center"></p>
+    </form>
+  </div>
+
+  <script>
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const token = prompt("Pega aquí tu token JWT (lo obtienes al registrarte)");
+      if (!token) return;
+      const formData = new FormData(e.target);
+      const res = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token },
+        body: formData
+      });
+      const msg = document.getElementById('msg');
+      if (res.redirected || res.ok) {
+        msg.textContent = "✅ Publicado. Redirigiendo...";
+        window.location.href = res.url || '/';
+      } else {
+        msg.textContent = "❌ Error: " + (await res.text());
+      }
+    });
+  </script>
+{% endblock %}
