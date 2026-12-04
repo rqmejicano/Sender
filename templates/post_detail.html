@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ post.title }} · TrailLetter{% endblock %}
+{% block content %}
+  <article class="bg-white rounded-2xl shadow p-8">
+    <header class="mb-6">
+      <span class="text-xs text-stone-500">{{ post.difficulty|capitalize }}</span>
+      <h1 class="text-4xl font-bold mb-2 mt-2">{{ post.title }}</h1>
+      <p class="text-stone-600">{{ post.summary }}</p>
+      <div class="mt-4 flex gap-6 text-sm text-stone-500">
+        {% if post.distance_km %}<span>📏 {{ post.distance_km }} km</span>{% endif %}
+        {% if post.elevation_gain_m %}<span>⛰️ +{{ post.elevation_gain_m }} m</span>{% endif %}
+        <span>📅 {{ post.published_at.strftime("%d/%m/%Y") }}</span>
+      </div>
+    </header>
+
+    {% if geojson != "null" %}
+      <section class="mb-8">
+        <h2 class="text-xl font-bold mb-3">🗺️ Mapa de la ruta (gratis)</h2>
+        <div id="map" class="w-full h-96 rounded-xl"></div>
+      </section>
+
+      <section class="mb-8">
+        <h2 class="text-xl font-bold mb-3">📈 Perfil de elevación (gratis)</h2>
+        <canvas id="elevChart" height="100"></canvas>
+      </section>
+    {% endif %}
+
+    <section class="prose max-w-none mb-8">
+      <h2 class="text-xl font-bold mb-3">📖 Crónica</h2>
+      <div class="whitespace-pre-line text-stone-700">{{ post.content }}</div>
+    </section>
+
+    {% if post.gpx_raw %}
+      <section class="bg-emerald-50 border border-emerald-200 rounded-xl p-6">
+        <h3 class="font-bold text-emerald-900 mb-2">⬇️ Llévate la ruta al móvil</h3>
+        <p class="text-sm text-emerald-800 mb-4">
+          El mapa y la crónica son gratis. Si quieres el <strong>archivo GPX</strong>
+          o el <strong>mapa offline</strong>, desbloquea esta ruta por <strong>1,50 €</strong>.
+        </p>
+
+        {% if purchased %}
+          <div class="bg-emerald-100 rounded-lg p-3 mb-3 text-sm text-emerald-900">
+            ✅ Ruta desbloqueada para <strong>{{ email }}</strong>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <a href="/posts/{{ post.slug }}/download.gpx?email={{ email }}"
+               class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium">
+              ⬇️ Descargar GPX
+            </a>
+            <a href="/posts/{{ post.slug }}/offline-map?email={{ email }}"
+               class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium">
+              🗺️ Descargar mapa offline
+            </a>
+          </div>
+        {% else %}
+          <div class="flex flex-wrap gap-3">
+            <a href="/posts/{{ post.slug }}/preview.gpx"
+               class="bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 px-4 py-2 rounded-lg text-sm font-medium">
+              Descargar muestra (gratis)
+            </a>
+            <button id="btnBuy"
+                    class="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium">
+              Desbloquear esta ruta · 1,50 €
+            </button>
+          </div>
+          <div id="buyMsg" class="text-sm mt-3 text-emerald-900"></div>
+        {% endif %}
+      </section>
+    {% endif %}
+  </article>
+
+  <script>
+    const geojsonData = {{ geojson|safe }};
+    const elevationData = {{ elevation|safe }};
+    const postSlug = "{{ post.slug }}";
+
+    if (geojsonData) {
+      const map = L.map('map');
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      const layer = L.geoJSON(geojsonData, {
+        style: { color: '#059669', weight: 4 }
+      }).addTo(map);
+      map.fitBounds(layer.getBounds());
+    }
+
+    if (elevationData) {
+      new Chart(document.getElementById('elevChart'), {
+        type: 'line',
+        data: {
+          labels: elevationData.map(p => p.dist),
+          datasets: [{
+            label: 'Altitud (m)',
+            data: elevationData.map(p => p.elev),
+            borderColor: '#059669',
+            backgroundColor: 'rgba(5, 150, 105, 0.15)',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { title: { display: true, text: 'Distancia (km)' } },
+            y: { title: { display: true, text: 'Altitud (m)' } }
+          }
+        }
+      });
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('compra') === 'ok') {
+      const email = localStorage.getItem('last_email');
+      if (email && !window.location.href.includes('email=')) {
+        window.location.href = `/posts/${postSlug}?email=${encodeURIComponent(email)}`;
+      }
+    }
+
+    document.getElementById('btnBuy')?.addEventListener('click', async () => {
+      const email = prompt("Tu email (recibirás el acceso asociado a este email):");
+      if (!email) return;
+      localStorage.setItem('last_email', email);
+      const msg = document.getElementById('buyMsg');
+      msg.textContent = "Creando pago...";
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, slug: postSlug })
+      });
+      const data = await res.json();
+      if (data.checkout_url) {
+        window.location.href = data.checkout_url;
+      } else if (data.already_purchased) {
+        window.location.href = `/posts/${postSlug}?email=${encodeURIComponent(email)}`;
+      } else {
+        msg.textContent = "❌ " + JSON.stringify(data);
+      }
+    });
+  </script>
+{% endblock %}
