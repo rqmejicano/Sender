@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Acceder · TrailLetter{% endblock %}
+{% block content %}
+  <div class="bg-white rounded-2xl shadow p-8 max-w-md mx-auto">
+    <h1 class="text-2xl font-bold mb-6">Acceder</h1>
+    <form id="loginForm" class="space-y-4">
+      <input type="email" name="email" placeholder="Email" required class="w-full border rounded-lg px-4 py-2">
+      <input type="password" name="password" placeholder="Contraseña" required class="w-full border rounded-lg px-4 py-2">
+      <button type="submit" class="bg-emerald-700 hover:bg-emerald-600 text-white px-6 py-3 rounded-lg font-medium w-full">
+        Entrar
+      </button>
+    </form>
+    <p class="text-sm text-center mt-4 text-stone-500">
+      ¿No tienes cuenta? Regístrate con <code class="text-xs bg-stone-100 px-1 rounded">POST /api/auth/register</code>
+    </p>
+    <p id="msg" class="text-sm text-center mt-2"></p>
+  </div>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = new URLSearchParams(new FormData(e.target));
+      const res = await fetch('/api/auth/login', { method: 'POST', body });
+      const msg = document.getElementById('msg');
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem('token', data.access_token);
+        msg.textContent = "✅ Token guardado. Ya puedes publicar.";
+      } else {
+        msg.textContent = "❌ Credenciales incorrectas";
+      }
+    });
+  </script>
+{% endblock %}
