@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./trailletter.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://trailletter_db_user:UberIwy38K2dXHJHbRTOhSEg566aiUY6@dpg-dc9i2pafngtc73f9tocg-a/trailletter_db")
 
 engine = create_engine(
     DATABASE_URL,
